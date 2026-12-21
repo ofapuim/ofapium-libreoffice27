@@ -101,6 +101,7 @@ jobs:
       - name: Installer les dépendances macOS
         run: |
           brew install autoconf automake pkg-config nasm gettext bison flex make ccache gnu-tar
+          sudo env PERL_MM_USE_DEFAULT=1 cpan -T -i Archive::Zip
           {
             echo "$(brew --prefix make)/libexec/gnubin"
             echo "$(brew --prefix bison)/bin"
@@ -188,6 +189,7 @@ jobs:
           cd "$(cygpath -u "$GITHUB_WORKSPACE")"
           git config --global --add safe.directory '*'
           PERL_MM_USE_DEFAULT=1 cpan -T -i Font::TTF::Font
+          export PERL5LIB="$HOME/perl5/lib/perl5:${PERL5LIB:-}"
           perl -MFont::TTF::Font -e 'print "Font::TTF ok\n"'
           pwd; ls -la ofapium-autogen.sh autogen.sh
           wget -q https://archive.apache.org/dist/ant/binaries/apache-ant-1.10.14-bin.zip -O /tmp/ant.zip
@@ -203,6 +205,8 @@ jobs:
         timeout-minutes: 330
         run: |
           cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          export PERL5LIB="$HOME/perl5/lib/perl5:${PERL5LIB:-}"
+          export PATH="/opt/pkgconf:$PATH"
           make -j"$NUMBER_OF_PROCESSORS"
 
       - name: Sauvegarder le cache ccache
