@@ -78,7 +78,10 @@ private:
     /// @throws css::io::IOException
     /// @throws css::uno::RuntimeException
     void writeDataDescriptor( const ZipEntry &rEntry );
-    void writeExtraFields(const ZipEntry& rEntry, bool isLOCWithDD);
+    void writeCENExtraFields(const ZipEntry& rEntry, bool bSize64, bool bCompressedSize64,
+                             bool bOffset64);
+    void writeLOCExtraFields(const ZipEntry& rEntry, bool bDataDescriptor, bool bSize64,
+                             bool bCompressedSize64);
 
     // ScheduledThread handling helpers
     void consumeScheduledThreadTaskEntry(std::unique_ptr<ZipOutputEntryInThread> pCandidate);
