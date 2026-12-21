@@ -1,0 +1,176 @@
+name: Build Ofapium Office (4 formats)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un build complet de LibreOffice dépasse souvent les 6 h d'un job GitHub.
+# Chaque job arrête donc `make` avant la limite, sauvegarde le cache ccache
+# (même en cas d'échec) puis s'arrête : relancez le workflow ("Re-run") et la
+# compilation reprend grâce au cache, jusqu'à obtenir les installeurs.
+
+jobs:
+  build-linux:
+    name: Linux (deb + rpm)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Libérer de l'espace disque
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: true
+
+      - uses: actions/checkout@v4
+
+      - name: Installer les dépendances
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get build-dep -y libreoffice
+          sudo apt-get install -y ccache fakeroot rpm
+
+      - name: Restaurer le cache ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.run_id }}
+          restore-keys: ccache-linux-
+
+      - name: Configurer
+        run: |
+          ccache --max-size=3G
+          ./ofapium-autogen.sh --with-package-format="deb rpm" --without-help --disable-cve-tests
+
+      - name: Compiler deb et rpm
+        timeout-minutes: 330
+        run: make -j"$(nproc)"
+
+      - name: Sauvegarder le cache ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ofapium-Office-Linux-deb-rpm
+          path: workdir/installation/**/install/**
+          if-no-files-found: error
+          compression-level: 0
+
+  build-macos:
+    name: macOS (dmg)
+    runs-on: macos-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer les dépendances macOS
+        run: |
+          brew install autoconf automake pkg-config nasm gettext bison flex make ccache gnu-tar
+          {
+            echo "$(brew --prefix make)/libexec/gnubin"
+            echo "$(brew --prefix bison)/bin"
+            echo "$(brew --prefix flex)/bin"
+            echo "$(brew --prefix gnu-tar)/libexec/gnubin"
+          } >> "$GITHUB_PATH"
+
+      - name: Restaurer le cache ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-macos-${{ github.run_id }}
+          restore-keys: ccache-macos-
+
+      - name: Configurer
+        run: |
+          ccache --max-size=3G
+          ./ofapium-autogen.sh --with-package-format="dmg" --without-help
+
+      - name: Compiler app et dmg
+        timeout-minutes: 330
+        run: make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Sauvegarder le cache ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-macos-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ofapium-Office-macOS
+          path: workdir/installation/**/install/**
+          if-no-files-found: error
+          compression-level: 0
+
+  build-windows:
+    name: Windows (msi)
+    runs-on: windows-2022
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: C:\cygwin\bin\bash.exe --login -eo pipefail "{0}"
+    env:
+      CHERE_INVOKING: "1"
+      CCACHE_DIR: C:\ccache
+    steps:
+      # Les fins de ligne LF sont indispensables à la compilation sous Cygwin
+      - name: Désactiver la conversion CRLF de git
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - name: Installer Cygwin et les outils de build
+        uses: egor-tensin/setup-cygwin@v4
+        with:
+          platform: x64
+          install-dir: C:\cygwin
+          packages: >-
+            autoconf automake bison flex gcc-g++ gettext-devel git gperf libtool
+            make nasm patch perl pkg-config python3 unzip zip wget zlib ccache
+            cabextract openssl ant
+
+      - name: Restaurer le cache ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: C:\ccache
+          key: ccache-windows-${{ github.run_id }}
+          restore-keys: ccache-windows-
+
+      - name: Configurer
+        run: |
+          export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
+          ccache --max-size=3G
+          ./ofapium-autogen.sh --with-package-format="msi" --without-help \
+            --with-visual-studio=2022 --with-jdk-home="$JAVA_HOME_UNIX" \
+            --disable-cve-tests
+
+      - name: Compiler le msi
+        timeout-minutes: 330
+        run: make -j"$NUMBER_OF_PROCESSORS"
+
+      - name: Sauvegarder le cache ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: C:\ccache
+          key: ccache-windows-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ofapium-Office-Windows
+          path: workdir/installation/**/install/**
+          if-no-files-found: error
+          compression-level: 0
