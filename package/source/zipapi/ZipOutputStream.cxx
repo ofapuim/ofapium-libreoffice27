@@ -242,7 +242,8 @@ static sal_uInt32 getTruncated( sal_Int64 nNum, bool *pIsTruncated )
 {
     if( nNum >= 0xffffffff )
     {
-        *pIsTruncated = true;
+        if (pIsTruncated)
+            *pIsTruncated = true;
         return 0xffffffff;
     }
     else
@@ -257,20 +258,26 @@ void ZipOutputStream::writeCEN( const ZipEntry &rEntry )
     OString sUTF8Name = OUStringToOString( rEntry.sPath, RTL_TEXTENCODING_UTF8 );
     sal_Int16 nNameLength       = static_cast < sal_Int16 > ( sUTF8Name.getLength() );
 
+    bool const bSize64 = rEntry.nSize >= 0xffffffff;
+    bool const bCompressedSize64 = rEntry.nCompressedSize >= 0xffffffff;
+    bool const bOffset64 = rEntry.nOffset >= 0xffffffff;
+    bool const bWrite64Header = bSize64 || bCompressedSize64 || bOffset64;
+
     m_aChucker.WriteInt32( CENSIG );
     m_aChucker.WriteInt16( rEntry.nVersion );
-    m_aChucker.WriteInt16( rEntry.nVersion );
+    m_aChucker.WriteInt16( bWrite64Header ? 45 : rEntry.nVersion );
     m_aChucker.WriteInt16( rEntry.nFlag );
     m_aChucker.WriteInt16( rEntry.nMethod );
-    bool bWrite64Header = false;
 
     m_aChucker.WriteUInt32( rEntry.nTime );
     m_aChucker.WriteUInt32( rEntry.nCrc );
-    m_aChucker.WriteUInt32( getTruncated( rEntry.nCompressedSize, &bWrite64Header ) );
-    m_aChucker.WriteUInt32( getTruncated( rEntry.nSize, &bWrite64Header ) );
-    sal_uInt32 nOffset32bit = getTruncated( rEntry.nOffset, &bWrite64Header );
+    m_aChucker.WriteUInt32( getTruncated( rEntry.nCompressedSize, nullptr ) );
+    m_aChucker.WriteUInt32( getTruncated( rEntry.nSize, nullptr ) );
+    sal_uInt32 nOffset32bit = getTruncated( rEntry.nOffset, nullptr );
     m_aChucker.WriteInt16(nNameLength);
-    m_aChucker.WriteInt16( bWrite64Header? 32 : 0 );    //in ZIP64 case extra field is 32byte
+    sal_uInt16 const nZip64DataSize = (bSize64 ? 8 : 0) + (bCompressedSize64 ? 8 : 0)
+                                      + (bOffset64 ? 8 : 0);
+    m_aChucker.WriteInt16(nZip64DataSize ? nZip64DataSize + 4 : 0);
     m_aChucker.WriteInt16( 0 );
     m_aChucker.WriteInt16( 0 );
     m_aChucker.WriteInt16( 0 );
@@ -280,42 +287,60 @@ void ZipOutputStream::writeCEN( const ZipEntry &rEntry )
     Sequence < sal_Int8 > aSequence( reinterpret_cast<sal_Int8 const *>(sUTF8Name.getStr()), sUTF8Name.getLength() );
     m_aChucker.WriteBytes( aSequence );
 
-    if (bWrite64Header)
-    {
-        writeExtraFields(rEntry, false);
-    }
+    writeCENExtraFields(rEntry, bSize64, bCompressedSize64, bOffset64);
 }
 
 void ZipOutputStream::writeDataDescriptor(const ZipEntry& rEntry)
 {
-    bool bWrite64Header = false;
-
     m_aChucker.WriteInt32( EXTSIG );
     m_aChucker.WriteUInt32( rEntry.nCrc );
-    // For ZIP64(tm) format archives, the compressed and uncompressed sizes are 8 bytes each.
-    // TODO: Not sure if this is the "when ZIP64(tm) format is used"
-    bWrite64Header = rEntry.nCompressedSize >= 0x100000000 || rEntry.nSize >= 0x100000000;
-    if (!bWrite64Header)
-    {
-        m_aChucker.WriteUInt32( static_cast<sal_uInt32>(rEntry.nCompressedSize) );
-        m_aChucker.WriteUInt32( static_cast<sal_uInt32>(rEntry.nSize) );
-    }
-    else
-    {
-        m_aChucker.WriteUInt64( rEntry.nCompressedSize );
-        m_aChucker.WriteUInt64( rEntry.nSize );
-    }
+    // writeLOC() reserves a ZIP64 local extra field for every data-descriptor entry,
+    // so the descriptor must contain two 64-bit size values.
+    m_aChucker.WriteUInt64( rEntry.nCompressedSize );
+    m_aChucker.WriteUInt64( rEntry.nSize );
 }
 
-void ZipOutputStream::writeExtraFields(const ZipEntry& rEntry, bool const isLOCWithDD)
+void ZipOutputStream::writeCENExtraFields(const ZipEntry& rEntry, bool bSize64,
+                                               bool bCompressedSize64, bool bOffset64)
 {
-    //Could contain more fields, now we only save Zip64 extended information
-    m_aChucker.WriteInt16( 1 );  //id of Zip64 extended information extra field
-    m_aChucker.WriteInt16( 28 ); //data size of this field = 3*8+4 byte
-    m_aChucker.WriteUInt64(isLOCWithDD ? 0 : rEntry.nSize);
-    m_aChucker.WriteUInt64(isLOCWithDD ? 0 : rEntry.nCompressedSize);
-    m_aChucker.WriteUInt64( rEntry.nOffset );
-    m_aChucker.WriteInt32( 0 );  //Number of the disk on which this file starts
+    // ZIP64 values are present only for fields whose 32-bit value is 0xffffffff.
+    sal_uInt16 const nDataSize = (bSize64 ? 8 : 0) + (bCompressedSize64 ? 8 : 0)
+                                 + (bOffset64 ? 8 : 0);
+    if (!nDataSize)
+        return;
+
+    m_aChucker.WriteInt16(1);
+    m_aChucker.WriteInt16(nDataSize);
+    if (bSize64)
+        m_aChucker.WriteUInt64(rEntry.nSize);
+    if (bCompressedSize64)
+        m_aChucker.WriteUInt64(rEntry.nCompressedSize);
+    if (bOffset64)
+        m_aChucker.WriteUInt64(rEntry.nOffset);
+}
+
+void ZipOutputStream::writeLOCExtraFields(const ZipEntry& rEntry, bool bDataDescriptor,
+                                           bool bSize64, bool bCompressedSize64)
+{
+    sal_uInt16 const nDataSize = bDataDescriptor ? 16
+        : (bSize64 ? 8 : 0) + (bCompressedSize64 ? 8 : 0);
+    if (!nDataSize)
+        return;
+
+    m_aChucker.WriteInt16(1);
+    m_aChucker.WriteInt16(nDataSize);
+    // With a data descriptor, sizes are unknown when the local header is written.
+    // Reserve both 64-bit values; writeDataDescriptor() writes the final values.
+    if (bDataDescriptor)
+    {
+        m_aChucker.WriteUInt64(0);
+        m_aChucker.WriteUInt64(0);
+        return;
+    }
+    if (bSize64)
+        m_aChucker.WriteUInt64(rEntry.nSize);
+    if (bCompressedSize64)
+        m_aChucker.WriteUInt64(rEntry.nCompressedSize);
 }
 
 void ZipOutputStream::writeLOC(std::unique_ptr<ZipEntry>&& pEntry, bool bEncrypt)
@@ -331,6 +356,14 @@ void ZipOutputStream::writeLOC(std::unique_ptr<ZipEntry>&& pEntry, bool bEncrypt
     OString sUTF8Name = OUStringToOString( rEntry.sPath, RTL_TEXTENCODING_UTF8 );
     sal_Int16 nNameLength       = static_cast < sal_Int16 > ( sUTF8Name.getLength() );
 
+    bool const bDataDescriptor = (rEntry.nFlag & 8) == 8;
+    bool const bSize64 = rEntry.nSize >= 0xffffffff;
+    bool const bCompressedSize64 = rEntry.nCompressedSize >= 0xffffffff;
+    bool const bWrite64Header = bDataDescriptor || bSize64 || bCompressedSize64
+                                || m_aChucker.GetPosition() >= 0xffffffff;
+    if (bWrite64Header)
+        m_pCurrentEntry->nVersion = 45;
+
     m_aChucker.WriteInt32( LOCSIG );
     m_aChucker.WriteInt16( rEntry.nVersion );
 
@@ -341,10 +374,8 @@ void ZipOutputStream::writeLOC(std::unique_ptr<ZipEntry>&& pEntry, bool bEncrypt
     else
         m_aChucker.WriteInt16( rEntry.nMethod );
 
-    bool bWrite64Header = false;
-    // getTruncated must always be called to init bWrite64Header!
-    auto const nTruncCompressedSize{getTruncated(rEntry.nCompressedSize, &bWrite64Header)};
-    auto const nTruncSize{getTruncated(rEntry.nSize, &bWrite64Header)};
+    auto const nTruncCompressedSize{getTruncated(rEntry.nCompressedSize, nullptr)};
+    auto const nTruncSize{getTruncated(rEntry.nSize, nullptr)};
 
     m_aChucker.WriteUInt32( rEntry.nTime );
     if ((rEntry.nFlag & 8) == 8 )
@@ -360,17 +391,18 @@ void ZipOutputStream::writeLOC(std::unique_ptr<ZipEntry>&& pEntry, bool bEncrypt
         m_aChucker.WriteUInt32(nTruncSize);
     }
     m_aChucker.WriteInt16( nNameLength );
-    m_aChucker.WriteInt16( bWrite64Header ? 32 : 0 );
+    sal_uInt16 const nZip64ExtraSize = bDataDescriptor ? 20
+        : ((bSize64 || bCompressedSize64)
+               ? ((bSize64 ? 8 : 0) + (bCompressedSize64 ? 8 : 0) + 4)
+               : 0);
+    m_aChucker.WriteInt16( nZip64ExtraSize );
 
     Sequence < sal_Int8 > aSequence( reinterpret_cast<sal_Int8 const *>(sUTF8Name.getStr()), sUTF8Name.getLength() );
     m_aChucker.WriteBytes( aSequence );
 
     m_pCurrentEntry->nOffset = m_aChucker.GetPosition() - (LOCHDR + nNameLength);
 
-    if (bWrite64Header)
-    {
-        writeExtraFields(rEntry, (rEntry.nFlag & 8));
-    }
+    writeLOCExtraFields(rEntry, bDataDescriptor, bSize64, bCompressedSize64);
 }
 
 sal_uInt32 ZipOutputStream::getCurrentDosTime()
