@@ -1575,8 +1575,14 @@ bool ZipFile::readExtraFields(MemoryByteGrabber& aMemGrabber, sal_Int16 nExtraLe
     bool isZip64{false};
     while (nExtraLen > 0) // Extensible data fields
     {
+        if (nExtraLen < 4)
+            throw ZipException(u"Invalid ZIP extra field header"_ustr);
+
         sal_Int16 nheaderID = aMemGrabber.ReadInt16();
         sal_uInt16 dataSize = aMemGrabber.ReadUInt16();
+        if (dataSize > nExtraLen - 4)
+            throw ZipException(u"Invalid ZIP extra field size"_ustr);
+
         if (nheaderID == 1) // Load ZIP64 Extended Information Extra Field
         {
             // ZIP64 values are stored only for fields whose 32-bit header value
@@ -1584,22 +1590,19 @@ bool ZipFile::readExtraFields(MemoryByteGrabber& aMemGrabber, sal_Int16 nExtraLe
             bool const bSize64 = nSize == 0xffffffff;
             bool const bCompressedSize64 = nCompressedSize == 0xffffffff;
             bool const bOffset64 = roOffset && *roOffset == 0xffffffff;
-            sal_uInt16 nReadSize = 0;
+            sal_uInt16 const nRequiredSize = (bSize64 ? 8 : 0)
+                + (bCompressedSize64 ? 8 : 0) + (bOffset64 ? 8 : 0);
+            if (dataSize < nRequiredSize)
+                throw ZipException(u"Incomplete ZIP64 extra field"_ustr);
+
+            sal_uInt16 const nReadSize = nRequiredSize;
             if (bSize64)
-            {
                 nSize = aMemGrabber.ReadUInt64();
-                nReadSize += 8;
-            }
             if (bCompressedSize64)
-            {
                 nCompressedSize = aMemGrabber.ReadUInt64();
-                nReadSize += 8;
-            }
             if (bOffset64)
-            {
                 roOffset.emplace(aMemGrabber.ReadUInt64());
-                nReadSize += 8;
-            }
+
             if (dataSize > nReadSize)
                 aMemGrabber.skipBytes(dataSize - nReadSize);
             isZip64 = true;
