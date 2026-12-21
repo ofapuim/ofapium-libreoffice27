@@ -57,7 +57,7 @@ jobs:
       - name: Configurer
         run: |
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="deb rpm" --without-help --without-doxygen --disable-odk --enable-ccache --disable-cve-tests
+          ./ofapium-autogen.sh --with-package-format="deb rpm" --enable-epm --with-epm=internal --without-help --without-doxygen --disable-odk --enable-ccache --disable-cve-tests
 
       - name: Compiler deb et rpm
         timeout-minutes: 330
@@ -161,15 +161,19 @@ jobs:
 
       - name: Configurer
         run: |
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          pwd; ls -la ofapium-autogen.sh autogen.sh
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache \
+          bash ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache \
             --with-visual-studio=2022 --with-jdk-home="$JAVA_HOME_UNIX" \
             --disable-cve-tests
 
       - name: Compiler le msi
         timeout-minutes: 330
-        run: make -j"$NUMBER_OF_PROCESSORS"
+        run: |
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          make -j"$NUMBER_OF_PROCESSORS"
 
       - name: Sauvegarder le cache ccache
         if: always()
