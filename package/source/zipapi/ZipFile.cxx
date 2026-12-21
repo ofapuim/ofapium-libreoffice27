@@ -1437,6 +1437,8 @@ sal_Int64 ZipFile::readCEN()
             if (aEntry.nExtraLen>0)
             {
                 ::std::optional<sal_uInt64> oOffset64;
+                if (nOffset == 0xffffffff)
+                    oOffset64 = nOffset;
                 readExtraFields(aMemGrabber, aEntry.nExtraLen, nSize, nCompressedSize, oOffset64, &aPathView);
                 if (oOffset64)
                 {
@@ -1575,21 +1577,28 @@ bool ZipFile::readExtraFields(MemoryByteGrabber& aMemGrabber, sal_Int16 nExtraLe
     {
         sal_Int16 nheaderID = aMemGrabber.ReadInt16();
         sal_uInt16 dataSize = aMemGrabber.ReadUInt16();
-        if (nheaderID == 1) // Load Zip64 Extended Information Extra Field
+        if (nheaderID == 1) // Load ZIP64 Extended Information Extra Field
         {
-            // Datasize should be 28byte but some files have less (maybe non standard?)
-            nSize = aMemGrabber.ReadUInt64();
-            sal_uInt16 nReadSize = 8;
-            if (dataSize >= 16)
+            // ZIP64 values are stored only for fields whose 32-bit header value
+            // is the 0xffffffff sentinel, in the order specified by the ZIP format.
+            bool const bSize64 = nSize == 0xffffffff;
+            bool const bCompressedSize64 = nCompressedSize == 0xffffffff;
+            bool const bOffset64 = roOffset && *roOffset == 0xffffffff;
+            sal_uInt16 nReadSize = 0;
+            if (bSize64)
+            {
+                nSize = aMemGrabber.ReadUInt64();
+                nReadSize += 8;
+            }
+            if (bCompressedSize64)
             {
                 nCompressedSize = aMemGrabber.ReadUInt64();
-                nReadSize = 16;
-                if (dataSize >= 24)
-                {
-                    roOffset.emplace(aMemGrabber.ReadUInt64());
-                    nReadSize = 24;
-                    // 4 byte should be "Disk Start Number" but we not need it
-                }
+                nReadSize += 8;
+            }
+            if (bOffset64)
+            {
+                roOffset.emplace(aMemGrabber.ReadUInt64());
+                nReadSize += 8;
             }
             if (dataSize > nReadSize)
                 aMemGrabber.skipBytes(dataSize - nReadSize);
