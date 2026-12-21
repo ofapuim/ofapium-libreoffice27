@@ -3,6 +3,18 @@ name: Build Ofapium Office (4 formats)
 on:
   workflow_dispatch:
     inputs:
+      build_linux:
+        description: "Compiler Linux (deb + rpm)"
+        type: boolean
+        default: true
+      build_macos:
+        description: "Compiler macOS (dmg)"
+        type: boolean
+        default: true
+      build_windows:
+        description: "Compiler Windows (msi)"
+        type: boolean
+        default: true
       linux_runner:
         description: "Runner Linux (ex. ubuntu-24.04 ou un runner plus puissant)"
         default: ubuntu-24.04
@@ -24,6 +36,7 @@ permissions:
 jobs:
   build-linux:
     name: Linux (deb + rpm)
+    if: ${{ inputs.build_linux }}
     runs-on: ${{ inputs.linux_runner }}
     timeout-minutes: 360
     steps:
@@ -79,6 +92,7 @@ jobs:
 
   build-macos:
     name: macOS (dmg)
+    if: ${{ inputs.build_macos }}
     runs-on: ${{ inputs.macos_runner }}
     timeout-minutes: 360
     steps:
@@ -126,6 +140,7 @@ jobs:
 
   build-windows:
     name: Windows (msi)
+    if: ${{ inputs.build_windows }}
     runs-on: ${{ inputs.windows_runner }}
     timeout-minutes: 360
     defaults:
