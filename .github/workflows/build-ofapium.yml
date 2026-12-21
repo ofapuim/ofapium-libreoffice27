@@ -130,7 +130,7 @@ jobs:
     timeout-minutes: 360
     defaults:
       run:
-        shell: C:\cygwin\bin\bash.exe --login -eo pipefail "{0}"
+        shell: C:\cygwin\bin\bash.exe --login -e -o igncr -o pipefail "{0}"
     env:
       CHERE_INVOKING: "1"
       CCACHE_DIR: C:\ccache
@@ -150,7 +150,7 @@ jobs:
           packages: >-
             autoconf automake bison flex gcc-g++ gettext-devel git gperf libtool
             make nasm patch perl pkg-config python3 unzip zip wget zlib ccache
-            cabextract openssl ant
+            cabextract openssl
 
       - name: Restaurer le cache ccache
         uses: actions/cache/restore@v4
@@ -162,11 +162,14 @@ jobs:
       - name: Configurer
         run: |
           cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          git config --global --add safe.directory '*'
           pwd; ls -la ofapium-autogen.sh autogen.sh
+          wget -q https://archive.apache.org/dist/ant/binaries/apache-ant-1.10.14-bin.zip -O /tmp/ant.zip
+          mkdir -p /opt && unzip -q /tmp/ant.zip -d /opt
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
           bash ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache \
-            --with-visual-studio=2022 --with-jdk-home="$JAVA_HOME_UNIX" \
+            --with-visual-studio=2022 --with-jdk-home="$JAVA_HOME_UNIX" --with-ant-home=/opt/apache-ant-1.10.14 \
             --disable-cve-tests
 
       - name: Compiler le msi
