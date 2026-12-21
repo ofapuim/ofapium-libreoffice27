@@ -119,7 +119,7 @@ jobs:
       - name: Configurer
         run: |
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="dmg" --without-help --without-doxygen --disable-odk --enable-ccache
+          ./ofapium-autogen.sh --with-package-format="dmg" --without-junit --without-help --without-doxygen --disable-odk --enable-ccache
 
       - name: Compiler app et dmg
         timeout-minutes: 330
@@ -197,7 +197,7 @@ jobs:
           export PATH="/opt/pkgconf:$PATH"
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
-          bash ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache \
+          bash ./ofapium-autogen.sh --with-package-format="msi" --without-junit --without-help --without-doxygen --disable-odk --enable-ccache \
             --with-visual-studio=2022 --with-jdk-home="$JAVA_HOME_UNIX" --with-ant-home=/opt/apache-ant-1.10.14 \
             --disable-cve-tests
 
