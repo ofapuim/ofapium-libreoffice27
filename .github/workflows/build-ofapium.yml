@@ -2,6 +2,16 @@ name: Build Ofapium Office (4 formats)
 
 on:
   workflow_dispatch:
+    inputs:
+      linux_runner:
+        description: "Runner Linux (ex. ubuntu-24.04 ou un runner plus puissant)"
+        default: ubuntu-24.04
+      macos_runner:
+        description: "Runner macOS"
+        default: macos-latest
+      windows_runner:
+        description: "Runner Windows"
+        default: windows-2022
 
 permissions:
   contents: read
@@ -14,7 +24,7 @@ permissions:
 jobs:
   build-linux:
     name: Linux (deb + rpm)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.linux_runner }}
     timeout-minutes: 360
     steps:
       - name: Libérer de l'espace disque
@@ -47,7 +57,7 @@ jobs:
       - name: Configurer
         run: |
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="deb rpm" --without-help --disable-cve-tests
+          ./ofapium-autogen.sh --with-package-format="deb rpm" --without-help --without-doxygen --disable-odk --enable-ccache --disable-cve-tests
 
       - name: Compiler deb et rpm
         timeout-minutes: 330
@@ -69,7 +79,7 @@ jobs:
 
   build-macos:
     name: macOS (dmg)
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +104,7 @@ jobs:
       - name: Configurer
         run: |
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="dmg" --without-help
+          ./ofapium-autogen.sh --with-package-format="dmg" --without-help --without-doxygen --disable-odk --enable-ccache
 
       - name: Compiler app et dmg
         timeout-minutes: 330
@@ -116,7 +126,7 @@ jobs:
 
   build-windows:
     name: Windows (msi)
-    runs-on: windows-2022
+    runs-on: ${{ inputs.windows_runner }}
     timeout-minutes: 360
     defaults:
       run:
@@ -153,7 +163,7 @@ jobs:
         run: |
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="msi" --without-help \
+          ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache \
             --with-visual-studio=2022 --with-jdk-home="$JAVA_HOME_UNIX" \
             --disable-cve-tests
 
