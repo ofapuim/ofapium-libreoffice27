@@ -187,6 +187,8 @@ jobs:
         run: |
           cd "$(cygpath -u "$GITHUB_WORKSPACE")"
           git config --global --add safe.directory '*'
+          PERL_MM_USE_DEFAULT=1 cpan -T -i Font::TTF::Font
+          perl -MFont::TTF::Font -e 'print "Font::TTF ok\n"'
           pwd; ls -la ofapium-autogen.sh autogen.sh
           wget -q https://archive.apache.org/dist/ant/binaries/apache-ant-1.10.14-bin.zip -O /tmp/ant.zip
           mkdir -p /opt && unzip -q /tmp/ant.zip -d /opt
