@@ -1,8 +1,8 @@
 # Ofapium Office – branding
 
 - `generate_assets.py` régénère tous les visuels à partir de `logo-source.png` (votre favicon).
-- `ofapium-autogen.sh` (racine) lance `autogen.sh` avec `--with-product-name="Ofapium Office"`,
-  `--with-vendor="Ofapium"` et `--with-branding=ofapium-brand`.
+- `ofapium-autogen.sh` (racine) lance `autogen.sh --with-distro=OfapiumOffice` (voir `distro-configs/OfapiumOffice.conf`)
+  et ajoute `--with-branding=<chemin absolu de ofapium-brand>`.
 - Le nom affiché dans l'interface vient de `--with-product-name` (variable %PRODUCTNAME%).
 - Les icônes Linux `main` et `startcenter` (sysui/desktop/icons) sont remplacées par votre logo.
 

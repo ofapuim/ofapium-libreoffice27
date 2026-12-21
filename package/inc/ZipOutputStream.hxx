@@ -71,7 +71,7 @@ public:
 private:
     /// @throws css::io::IOException
     /// @throws css::uno::RuntimeException
-    void writeEND(sal_uInt32 nOffset, sal_uInt32 nLength);
+    void writeEND(sal_uInt64 nOffset, sal_uInt64 nLength);
     /// @throws css::io::IOException
     /// @throws css::uno::RuntimeException
     void writeCEN( const ZipEntry &rEntry );

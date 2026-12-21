@@ -181,12 +181,13 @@ void ZipOutputStream::finish()
         consumeScheduledThreadTaskEntry(std::unique_ptr<ZipOutputEntryInThread>(pCandidate));
     }
 
-    sal_Int32 nOffset= static_cast < sal_Int32 > (m_aChucker.GetPosition());
+    // 64-bit: archives larger than 2 GiB / 4 GiB must not truncate the offset
+    sal_uInt64 const nOffset = m_aChucker.GetPosition();
     for (auto& p : m_aZipList)
     {
         writeCEN( *p );
     }
-    writeEND( nOffset, static_cast < sal_Int32 > (m_aChucker.GetPosition()) - nOffset);
+    writeEND( nOffset, m_aChucker.GetPosition() - nOffset);
     m_aZipList.clear();
 
     if (m_aDeflateException)
@@ -200,15 +201,40 @@ const css::uno::Reference< css::io::XOutputStream >& ZipOutputStream::getStream(
     return m_xStream;
 }
 
-void ZipOutputStream::writeEND(sal_uInt32 nOffset, sal_uInt32 nLength)
+void ZipOutputStream::writeEND(sal_uInt64 nOffset, sal_uInt64 nLength)
 {
+    sal_uInt64 const nEntries = m_aZipList.size();
+    bool const bZip64 = nEntries >= 0xffff || nLength >= 0xffffffff || nOffset >= 0xffffffff;
+    if (bZip64)
+    {
+        // Zip64 end of central directory record; ZipFile::readCEN() requires
+        // it to directly follow the central directory, then the locator.
+        sal_uInt64 const nZip64EndOffset = nOffset + nLength;
+        m_aChucker.WriteInt32( 0x06064b50 ); // "PK\6\6"
+        m_aChucker.WriteUInt64( 44 );        // size of the remaining record
+        m_aChucker.WriteInt16( 45 );         // version made by
+        m_aChucker.WriteInt16( 45 );         // version needed to extract
+        m_aChucker.WriteInt32( 0 );          // this disk
+        m_aChucker.WriteInt32( 0 );          // disk with central directory
+        m_aChucker.WriteUInt64( nEntries );  // entries on this disk
+        m_aChucker.WriteUInt64( nEntries );  // total entries
+        m_aChucker.WriteUInt64( nLength );
+        m_aChucker.WriteUInt64( nOffset );
+
+        // Zip64 end of central directory locator
+        m_aChucker.WriteInt32( 0x07064b50 ); // "PK\6\7"
+        m_aChucker.WriteInt32( 0 );          // disk with Zip64 end record
+        m_aChucker.WriteUInt64( nZip64EndOffset );
+        m_aChucker.WriteInt32( 1 );          // total number of disks
+    }
+
     m_aChucker.WriteInt32( ENDSIG );
     m_aChucker.WriteInt16( 0 );
     m_aChucker.WriteInt16( 0 );
-    m_aChucker.WriteInt16( m_aZipList.size() );
-    m_aChucker.WriteInt16( m_aZipList.size() );
-    m_aChucker.WriteUInt32( nLength );
-    m_aChucker.WriteUInt32( nOffset );
+    m_aChucker.WriteInt16( nEntries >= 0xffff ? sal_Int16(-1) : static_cast<sal_Int16>(nEntries) );
+    m_aChucker.WriteInt16( nEntries >= 0xffff ? sal_Int16(-1) : static_cast<sal_Int16>(nEntries) );
+    m_aChucker.WriteUInt32( nLength >= 0xffffffff ? 0xffffffff : static_cast<sal_uInt32>(nLength) );
+    m_aChucker.WriteUInt32( nOffset >= 0xffffffff ? 0xffffffff : static_cast<sal_uInt32>(nOffset) );
     m_aChucker.WriteInt16( 0 );
 }
 
