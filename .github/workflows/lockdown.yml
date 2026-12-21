@@ -1,26 +1,52 @@
-# Configuration for Repo Lockdown - https://github.com/dessant/repo-lockdown
-# LibreOffice project uses gerrit as its patch management & review system
-name: Repo Lockdown
+name: Build Ofapium Office (4 formats)
 
 on:
-  issues:
-    types: opened
-  pull_request_target:
-    types: opened
+  workflow_dispatch:
 
 jobs:
-  point-to-upstream:
-    runs-on: ubuntu-latest
+  build-linux:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: dessant/repo-lockdown@v3
+      - uses: actions/checkout@v4
+      - name: Installer les dependances
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get build-dep -y libreoffice
+      - name: Compiler deb et rpm
+        run: |
+          ./ofapium-autogen.sh --with-package-format="deb rpm" --without-help
+          make -j$(nproc)
+      - uses: actions/upload-artifact@v4
         with:
-          issue-comment: >
-            Thank you for your report. We use GitHub as a read-only mirror, so please submit your report into our own bug tracker: https://wiki.documentfoundation.org/QA/BugReport
-          skip-closed-issue-comment: true
-          close-issue: true
-          lock-issue: false
-          pr-comment: >
-            Thank you for your contribution. We use GitHub as a read-only mirror, so please submit your patch into our own code review system: https://wiki.documentfoundation.org/Development/GetInvolved
-          skip-closed-pr-comment: true
-          close-pr: true
-          lock-pr: false
+          name: Ofapium-Office-Linux-deb-rpm
+          path: workdir/installation/**/install/*
+
+  build-macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer dependances macOS
+        run: brew install autoconf automake pkg-config nasm
+      - name: Compiler app et dmg
+        run: |
+          ./ofapium-autogen.sh --with-package-format="dmg" --without-help
+          make -j$(sysctl -n hw.ncpu)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ofapium-Office-macOS
+          path: workdir/installation/**/install/*
+
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler exe et msi
+        shell: bash
+        run: |
+          ./ofapium-autogen.sh --with-package-format="msi" --without-help
+          make -j$NUMBER_OF_PROCESSORS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ofapium-Office-Windows
+          path: workdir/installation/**/install/*
