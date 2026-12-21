@@ -159,6 +159,15 @@ jobs:
           key: ccache-windows-${{ github.run_id }}
           restore-keys: ccache-windows-
 
+      - name: Installer pkgconf Windows (requis par harfbuzz/meson)
+        shell: pwsh
+        run: |
+          & C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --noconfirm mingw-w64-x86_64-pkgconf"
+          New-Item -ItemType Directory -Force C:\cygwin\opt\pkgconf | Out-Null
+          Copy-Item C:\msys64\mingw64\bin\pkgconf.exe C:\cygwin\opt\pkgconf\pkgconf-2.4.3.exe
+          Copy-Item C:\msys64\mingw64\bin\libpkgconf-*.dll C:\cygwin\opt\pkgconf\
+          Get-ChildItem C:\cygwin\opt\pkgconf
+
       - name: Configurer
         run: |
           cd "$(cygpath -u "$GITHUB_WORKSPACE")"
@@ -166,6 +175,7 @@ jobs:
           pwd; ls -la ofapium-autogen.sh autogen.sh
           wget -q https://archive.apache.org/dist/ant/binaries/apache-ant-1.10.14-bin.zip -O /tmp/ant.zip
           mkdir -p /opt && unzip -q /tmp/ant.zip -d /opt
+          export PATH="/opt/pkgconf:$PATH"
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
           bash ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache \
