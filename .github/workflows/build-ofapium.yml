@@ -207,6 +207,12 @@ jobs:
           cd "$(cygpath -u "$GITHUB_WORKSPACE")"
           export PERL5LIB="$HOME/perl5/lib/perl5:${PERL5LIB:-}"
           export PATH="/opt/pkgconf:$PATH"
+          # Cygwin limite la taille de l'environnement ("environment is too large for exec")
+          echo "env avant: $(env | wc -c) octets"
+          for v in $(env | cut -d= -f1 | grep -E '^[A-Za-z_][A-Za-z0-9_]*$' | grep -E '^(JAVA_HOME_|GOROOT_|ANDROID|PSModulePath|PIPX|CONDA|ACTIONS_|RUNNER_|INPUT_|STATE_|GITHUB_(EVENT|STEP|ACTION|ENV|PATH|OUTPUT|STATE)|ImageOS|ImageVersion|SELENIUM|VCPKG|HOMEBREW|ChocolateyLastPathUpdate|AGENT_|BOOTSTRAP_|DOTNET_|PERFLOG)'); do unset "$v"; done
+          PATH="$(echo "$PATH" | tr ':' '\n' | awk '!seen[$0]++' | grep -v -i -E 'chocolatey|hostedtoolcache|android|powershell|azure|docker|nodejs|/ruby|/php|msys|/git/|cmake|kotlin|gradle|maven|selenium|subversion|haskell|julia|rust|/go/|sql|winappdriver|aws|npm|sbt|llvm|mingw' | paste -sd:)"
+          export PATH
+          echo "env apres: $(env | wc -c) octets"; env | awk '{print length($0), substr($0,1,60)}' | sort -rn | head -5
           make -j"$NUMBER_OF_PROCESSORS"
 
       - name: Sauvegarder le cache ccache
