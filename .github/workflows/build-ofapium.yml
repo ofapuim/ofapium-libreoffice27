@@ -1,6 +1,12 @@
 name: Build Ofapium Office (4 formats)
 
 on:
+  push:
+    branches:
+      - fix/zip64-large-odt-save
+  pull_request:
+    branches:
+      - master
   workflow_dispatch:
     inputs:
       linux_runner:
@@ -16,15 +22,15 @@ on:
 permissions:
   contents: read
 
-# Un build complet de LibreOffice dépasse souvent les 6 h d'un job GitHub.
-# Chaque job arrête donc `make` avant la limite, sauvegarde le cache ccache
-# (même en cas d'échec) puis s'arrête : relancez le workflow ("Re-run") et la
-# compilation reprend grâce au cache, jusqu'à obtenir les installeurs.
+# ccache conserve les objets de compilation entre deux exécutions.
+# Il ne restaure pas le répertoire de build ni ne garantit une reprise exacte
+# de make : chaque exécution reconfigure et reconstruit avec les objets en cache.
+# Les jobs ont une limite de six heures et doivent être vérifiés avant publication.
 
 jobs:
   build-linux:
     name: Linux (deb + rpm)
-    runs-on: ${{ inputs.linux_runner }}
+    runs-on: ${{ inputs.linux_runner || 'ubuntu-24.04' }}
     timeout-minutes: 360
     steps:
       - name: Libérer de l'espace disque
@@ -79,7 +85,7 @@ jobs:
 
   build-macos:
     name: macOS (dmg)
-    runs-on: ${{ inputs.macos_runner }}
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -126,7 +132,7 @@ jobs:
 
   build-windows:
     name: Windows (msi)
-    runs-on: ${{ inputs.windows_runner }}
+    runs-on: ${{ inputs.windows_runner || 'windows-2022' }}
     timeout-minutes: 360
     defaults:
       run:
