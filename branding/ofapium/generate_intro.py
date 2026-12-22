@@ -161,3 +161,28 @@ win_icons = repo_root/"sysui/desktop/icons"
 for filename in ("soffice.ico","writer_app.ico","calc_app.ico","impress_app.ico",
                  "draw_app.ico","base_app.ico","math_app.ico"):
     (win_icons/filename).write_bytes(ico)
+# Linux desktop launchers and application menu icons.
+linux_icon_sets = (
+    ("16x16",16),("24x24",24),("32x32",32),("48x48",48),
+    ("64x64",64),("128x128",128),("256x256",256),
+    ("512x512",512),("512x512@2",1024),
+)
+linux_app_names = ("base","calc","chart","draw","impress","main","math","startcenter","writer")
+for folder, size in linux_icon_sets:
+    app_dir = repo_root/"sysui/desktop/icons/hicolor"/folder/"apps"
+    if not app_dir.exists():
+        continue
+    for app in linux_app_names:
+        png_path = app_dir/(app+".png")
+        if png_path.exists():
+            icon_png(png_path,size)
+        svg_path = app_dir/(app+".svg")
+        if svg_path.exists():
+            svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="' + str(size) +
+                   '" height="' + str(size) + '" viewBox="0 0 64 64">'
+                   '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+                   '<stop stop-color="#4776F5"/><stop offset="1" stop-color="#8655E8"/>'
+                   '</linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#g)"/>'
+                   '<text x="32" y="45" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" '
+                   'font-size="39" font-weight="700" letter-spacing="-5" fill="#fff">of</text></svg>')
+            svg_path.write_text(svg,encoding="utf-8")
