@@ -76,10 +76,16 @@ jobs:
           path: ~/.cache/ccache
           key: ccache-linux-${{ github.run_id }}
 
+      - name: Créer l’archive Ofapium Office
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tar -cJf "dist/Ofapium-Office-Linux-$(uname -m).tar.xz" -C workdir installation
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Ofapium-Office-Linux-deb-rpm
-          path: workdir/installation/**/install/**
+          name: Ofapium-Office-Linux
+          path: dist/*.tar.xz
           if-no-files-found: error
           compression-level: 0
 
@@ -123,10 +129,16 @@ jobs:
           path: ~/Library/Caches/ccache
           key: ccache-macos-${{ github.run_id }}
 
+      - name: Créer l’archive Ofapium Office
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tar -cJf "dist/Ofapium-Office-macOS-$(uname -m).tar.xz" -C workdir installation
+
       - uses: actions/upload-artifact@v4
         with:
           name: Ofapium-Office-macOS
-          path: workdir/installation/**/install/**
+          path: dist/*.tar.xz
           if-no-files-found: error
           compression-level: 0
 
@@ -167,7 +179,7 @@ jobs:
 
       - name: Configurer
         run: |
-          cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          cd "$(cygpath -u "$GITHUB_WORKSPACE" | tr -d '\r')"
           pwd; ls -la ofapium-autogen.sh autogen.sh
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
@@ -178,7 +190,7 @@ jobs:
       - name: Compiler le msi
         timeout-minutes: 330
         run: |
-          cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          cd "$(cygpath -u "$GITHUB_WORKSPACE" | tr -d '\r')"
           make -j"$NUMBER_OF_PROCESSORS"
 
       - name: Sauvegarder le cache ccache
@@ -188,9 +200,15 @@ jobs:
           path: C:\ccache
           key: ccache-windows-${{ github.run_id }}
 
+      - name: Créer l’archive Ofapium Office
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tar -cJf "dist/Ofapium-Office-Windows-$(uname -m).tar.xz" -C workdir installation
+
       - uses: actions/upload-artifact@v4
         with:
           name: Ofapium-Office-Windows
-          path: workdir/installation/**/install/**
+          path: dist/*.tar.xz
           if-no-files-found: error
           compression-level: 0
