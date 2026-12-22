@@ -42,17 +42,18 @@ def png(path, width, height):
                 col = blend((69, 119, 246), (135, 80, 225), q)
             row.extend(col)
         # White geometric "OF" inside the round mark.
-        for letter_index, letter in enumerate(("O", "F")):
-            glyph = FONT[letter]
-            gs = max(2, width // 48)
-            gx = cx - 6*gs + letter_index*6*gs
-            gy = cy - 3*gs
-            for yy, line in enumerate(glyph):
-                for xx, bit in enumerate(line):
+        gs = max(2, width // 48)
+        gy = cy - 3*gs
+        if gy <= y < gy + 7*gs:
+            glyph_y = (y-gy)//gs
+            for letter_index, letter in enumerate(("O", "F")):
+                gx = cx - 6*gs + letter_index*6*gs
+                for xx, bit in enumerate(FONT[letter][glyph_y]):
                     if bit == "1":
-                        for py in range(gy+yy*gs, gy+(yy+1)*gs):
-                            start = 1 + (py*width + gx + xx*gs)*3
-                            row[start:start+gs*3] = bytes((255,255,255))*gs
+                        for px in range(gx+xx*gs, gx+(xx+1)*gs):
+                            if 0 <= px < width:
+                                at = 1 + px*3
+                                row[at:at+3] = bytes((255,255,255))
         rows.append(bytes(row))
     def text_rows(label, y0, size, color):
         glyph_w = 6*size
