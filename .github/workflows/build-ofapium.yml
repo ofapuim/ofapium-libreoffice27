@@ -62,6 +62,7 @@ jobs:
 
       - name: Configurer
         run: |
+          python3 branding/ofapium/generate_intro.py
           ccache --max-size=3G
           ./ofapium-autogen.sh --with-package-format="deb rpm" --enable-epm --with-epm=internal --without-help --without-doxygen --disable-odk --enable-ccache --disable-cve-tests --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/branding/ofapium" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav
 
@@ -181,6 +182,7 @@ jobs:
         run: |
           cd "$(cygpath -u "$GITHUB_WORKSPACE" | tr -d '\r')"
           pwd; ls -la ofapium-autogen.sh autogen.sh
+          python3 branding/ofapium/generate_intro.py
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
           bash ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/branding/ofapium" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav \
