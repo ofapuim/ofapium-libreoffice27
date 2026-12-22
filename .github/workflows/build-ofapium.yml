@@ -67,8 +67,10 @@ jobs:
       - name: Configurer
         run: |
           python3 branding/ofapium/generate_intro.py
+          cp branding/ofapium/intro.png ofapium-brand/intro.png
+          cp branding/ofapium/intro-highres.png ofapium-brand/intro-highres.png
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="deb rpm" --enable-epm --with-epm=internal --without-help --without-doxygen --disable-odk --enable-ccache --disable-cve-tests --enable-release-build --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/branding/ofapium" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav
+          ./ofapium-autogen.sh --with-package-format="deb rpm" --enable-epm --with-epm=internal --without-help --without-doxygen --disable-odk --enable-ccache --disable-cve-tests --enable-release-build --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/ofapium-brand" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav
 
       - name: Compiler deb et rpm
         timeout-minutes: 330
@@ -120,8 +122,11 @@ jobs:
 
       - name: Configurer
         run: |
+          python3 branding/ofapium/generate_intro.py
+          cp branding/ofapium/intro.png ofapium-brand/intro.png
+          cp branding/ofapium/intro-highres.png ofapium-brand/intro-highres.png
           ccache --max-size=3G
-          ./ofapium-autogen.sh --with-package-format="dmg" --without-help --without-doxygen --disable-odk --enable-ccache --enable-release-build --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/branding/ofapium" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav
+          ./ofapium-autogen.sh --with-package-format="dmg" --without-help --without-doxygen --disable-odk --enable-ccache --enable-release-build --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/ofapium-brand" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav
 
       - name: Compiler app et dmg
         timeout-minutes: 330
@@ -187,9 +192,11 @@ jobs:
           cd "$(cygpath -u "$GITHUB_WORKSPACE" | tr -d '\r')"
           pwd; ls -la ofapium-autogen.sh autogen.sh
           python3 branding/ofapium/generate_intro.py
+          cp branding/ofapium/intro.png ofapium-brand/intro.png
+          cp branding/ofapium/intro-highres.png ofapium-brand/intro-highres.png
           export JAVA_HOME_UNIX="$(cygpath -u "$JAVA_HOME_17_X64")"
           ccache --max-size=3G
-          bash ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache --enable-release-build --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/branding/ofapium" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav \
+          bash ./ofapium-autogen.sh --with-package-format="msi" --without-help --without-doxygen --disable-odk --enable-ccache --enable-release-build --with-product-name="Ofapium Office" --with-vendor="Ofapium" --with-branding="$PWD/ofapium-brand" --disable-online-update --disable-online-update-mar --disable-libcmis --without-webdav \
             --with-visual-studio=2022 --with-jdk-home="$JAVA_HOME_UNIX" \
             --disable-cve-tests
 
