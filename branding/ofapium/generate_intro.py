@@ -138,3 +138,26 @@ for theme in ("colibre_svg", "colibre_dark_svg"):
                '<text x="32" y="45" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" '
                'font-size="39" font-weight="700" letter-spacing="-5" fill="#fff">of</text></svg>')
         (repo_root/"icon-themes"/theme/"res"/name).write_text(svg,encoding="utf-8")
+# macOS application icon catalog (all required App Store sizes).
+mac_icons = repo_root/"sysui/desktop/icons/macos/Assets.xcassets/AppIcon.appiconset"
+for filename, size in (
+    ("icon_16x16.png",16),("icon_16x16@2x.png",32),
+    ("icon_32x32.png",32),("icon_32x32@2x.png",64),
+    ("icon_128x128.png",128),("icon_128x128@2x.png",256),
+    ("icon_256x256.png",256),("icon_256x256@2x.png",512),
+    ("icon_512x512.png",512),("icon_512x512@2x.png",1024),
+):
+    icon_png(mac_icons/filename,size)
+
+# Windows ICOs: one PNG-compressed 256px image per application icon.
+tmp = root/"ofapium-icon-temp.png"
+icon_png(tmp,256)
+png_data = tmp.read_bytes()
+tmp.unlink()
+ico = (struct.pack("<HHH",0,1,1) +
+       struct.pack("<BBBBHHII",0,0,0,0,1,32,len(png_data),22) +
+       png_data)
+win_icons = repo_root/"sysui/desktop/icons"
+for filename in ("soffice.ico","writer_app.ico","calc_app.ico","impress_app.ico",
+                 "draw_app.ico","base_app.ico","math_app.ico"):
+    (win_icons/filename).write_bytes(ico)
