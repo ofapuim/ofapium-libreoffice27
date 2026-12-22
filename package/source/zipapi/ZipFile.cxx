@@ -1437,6 +1437,8 @@ sal_Int64 ZipFile::readCEN()
             if (aEntry.nExtraLen>0)
             {
                 ::std::optional<sal_uInt64> oOffset64;
+                if (nOffset == 0xffffffff)
+                    oOffset64 = nOffset;
                 readExtraFields(aMemGrabber, aEntry.nExtraLen, nSize, nCompressedSize, oOffset64, &aPathView);
                 if (oOffset64)
                 {
@@ -1573,24 +1575,34 @@ bool ZipFile::readExtraFields(MemoryByteGrabber& aMemGrabber, sal_Int16 nExtraLe
     bool isZip64{false};
     while (nExtraLen > 0) // Extensible data fields
     {
+        if (nExtraLen < 4)
+            throw ZipException(u"Invalid ZIP extra field header"_ustr);
+
         sal_Int16 nheaderID = aMemGrabber.ReadInt16();
         sal_uInt16 dataSize = aMemGrabber.ReadUInt16();
-        if (nheaderID == 1) // Load Zip64 Extended Information Extra Field
+        if (dataSize > nExtraLen - 4)
+            throw ZipException(u"Invalid ZIP extra field size"_ustr);
+
+        if (nheaderID == 1) // Load ZIP64 Extended Information Extra Field
         {
-            // Datasize should be 28byte but some files have less (maybe non standard?)
-            nSize = aMemGrabber.ReadUInt64();
-            sal_uInt16 nReadSize = 8;
-            if (dataSize >= 16)
-            {
+            // ZIP64 values are stored only for fields whose 32-bit header value
+            // is the 0xffffffff sentinel, in the order specified by the ZIP format.
+            bool const bSize64 = nSize == 0xffffffff;
+            bool const bCompressedSize64 = nCompressedSize == 0xffffffff;
+            bool const bOffset64 = roOffset && *roOffset == 0xffffffff;
+            sal_uInt16 const nRequiredSize = (bSize64 ? 8 : 0)
+                + (bCompressedSize64 ? 8 : 0) + (bOffset64 ? 8 : 0);
+            if (dataSize < nRequiredSize)
+                throw ZipException(u"Incomplete ZIP64 extra field"_ustr);
+
+            sal_uInt16 const nReadSize = nRequiredSize;
+            if (bSize64)
+                nSize = aMemGrabber.ReadUInt64();
+            if (bCompressedSize64)
                 nCompressedSize = aMemGrabber.ReadUInt64();
-                nReadSize = 16;
-                if (dataSize >= 24)
-                {
-                    roOffset.emplace(aMemGrabber.ReadUInt64());
-                    nReadSize = 24;
-                    // 4 byte should be "Disk Start Number" but we not need it
-                }
-            }
+            if (bOffset64)
+                roOffset.emplace(aMemGrabber.ReadUInt64());
+
             if (dataSize > nReadSize)
                 aMemGrabber.skipBytes(dataSize - nReadSize);
             isZip64 = true;
