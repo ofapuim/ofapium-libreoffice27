@@ -93,7 +93,7 @@ def icon_png(path, size):
             inside = edge_x*edge_x + edge_y*edge_y <= radius*radius
             t = (x+y)/(2*max(1,size-1))
             col = blend((69,119,246),(135,80,225),t) if inside else (0,0,0)
-            row.extend(col)
+            row.extend((*col,255) if inside else (0,0,0,0))
         rows.append(row)
     gs = max(1, size//16)
     for letter_index, letter in enumerate(("O","F")):
@@ -106,13 +106,13 @@ def icon_png(path, size):
                         row = rows[py]
                         for px in range(gx+xx*gs, min(size,gx+(xx+1)*gs)):
                             if 0 <= px < size:
-                                at=1+px*3
-                                row[at:at+3]=bytes((255,255,255))
+                                at=1+px*4
+                                row[at:at+4]=bytes((255,255,255,255))
     raw=b"".join(bytes(r) for r in rows)
     def chunk(kind,data):
         return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
     data=b"\x89PNG\r\n\x1a\n"
-    data+=chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))
+    data+=chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))
     data+=chunk(b"IDAT",zlib.compress(raw,9))
     data+=chunk(b"IEND",b"")
     Path(path).write_bytes(data)
