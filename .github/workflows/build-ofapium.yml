@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ofapium-office-build
+  cancel-in-progress: true
+
 # ccache conserve les objets de compilation entre deux exécutions.
 # Il ne restaure pas le répertoire de build ni ne garantit une reprise exacte
 # de make : chaque exécution reconfigure et reconstruit avec les objets en cache.
