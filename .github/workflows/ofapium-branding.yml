@@ -1,0 +1,48 @@
+name: Ofapium branding assets
+
+on:
+  pull_request:
+    paths:
+      - "branding/ofapium/**"
+      - "icon-themes/colibre*/**"
+      - "sysui/desktop/icons/**"
+      - ".github/workflows/ofapium-branding.yml"
+  push:
+    branches:
+      - master
+      - "fix/**"
+    paths:
+      - "branding/ofapium/**"
+      - "icon-themes/colibre*/**"
+      - "sysui/desktop/icons/**"
+      - ".github/workflows/ofapium-branding.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-branding:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Generate Ofapium icons and splash assets
+        run: python3 branding/ofapium/generate_intro.py
+      - name: Verify generated assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s branding/ofapium/intro.png
+          test -s branding/ofapium/intro-highres.png
+          test -s icon-themes/colibre/res/mainapp_48_8.png
+          test -s icon-themes/colibre_dark/res/mainapp_48_8.png
+          test -s icon-themes/colibre_svg/res/mainapp_48_8.svg
+          test -s icon-themes/colibre_dark_svg/res/mainapp_48_8.svg
+          test -s sysui/desktop/icons/macos/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png
+          test -s sysui/desktop/icons/soffice.ico
+          file branding/ofapium/intro.png icon-themes/colibre/res/mainapp_48_8.png sysui/desktop/icons/soffice.ico
+      - name: Ensure generated icons are reproducible
+        run: git diff --exit-code -- branding/ofapium/intro.png branding/ofapium/intro-highres.png icon-themes/colibre/res icon-themes/colibre_dark/res icon-themes/colibre_svg/res icon-themes/colibre_dark_svg/res sysui/desktop/icons
