@@ -82,6 +82,59 @@ def png(path, width, height):
     data += chunk(b"IEND",b"")
     Path(path).write_bytes(data)
 
+def icon_png(path, size):
+    rows = []
+    radius = size * .23
+    for y in range(size):
+        row = bytearray([0])
+        for x in range(size):
+            edge_x = max(0, radius-x, x-(size-1-radius))
+            edge_y = max(0, radius-y, y-(size-1-radius))
+            inside = edge_x*edge_x + edge_y*edge_y <= radius*radius
+            t = (x+y)/(2*max(1,size-1))
+            col = blend((69,119,246),(135,80,225),t) if inside else (0,0,0)
+            row.extend(col)
+        rows.append(row)
+    gs = max(1, size//16)
+    for letter_index, letter in enumerate(("O","F")):
+        gx = (size-12*gs)//2 + letter_index*6*gs
+        gy = (size-7*gs)//2
+        for yy,line in enumerate(FONT[letter]):
+            for xx,bit in enumerate(line):
+                if bit == "1":
+                    for py in range(gy+yy*gs, min(size,gy+(yy+1)*gs)):
+                        row = rows[py]
+                        for px in range(gx+xx*gs, min(size,gx+(xx+1)*gs)):
+                            if 0 <= px < size:
+                                at=1+px*3
+                                row[at:at+3]=bytes((255,255,255))
+    raw=b"".join(bytes(r) for r in rows)
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    data=b"\x89PNG\r\n\x1a\n"
+    data+=chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))
+    data+=chunk(b"IDAT",zlib.compress(raw,9))
+    data+=chunk(b"IEND",b"")
+    Path(path).write_bytes(data)
+
 root = Path(__file__).resolve().parent
+repo_root = root.parents[1]
 png(root/"intro.png", 1200, 720)
 png(root/"intro-highres.png", 2400, 1440)
+for theme in ("colibre", "colibre_dark"):
+    for name, size in (("mainapp_16.png",16),("mainapp_16_8.png",16),
+                       ("mainapp_32.png",32),("mainapp_32_8.png",32),
+                       ("mainapp_48_8.png",48)):
+        icon_png(repo_root/"icon-themes"/theme/"res"/name,size)
+for theme in ("colibre_svg", "colibre_dark_svg"):
+    for name in ("mainapp_16.svg","mainapp_16_8.svg","mainapp_32.svg",
+                 "mainapp_32_8.svg","mainapp_48_8.svg"):
+        size = int(name.split("_")[1].split(".")[0])
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="' + str(size) +
+               '" height="' + str(size) + '" viewBox="0 0 64 64">'
+               '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+               '<stop stop-color="#4776F5"/><stop offset="1" stop-color="#8655E8"/>'
+               '</linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#g)"/>'
+               '<text x="32" y="45" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" '
+               'font-size="39" font-weight="700" letter-spacing="-5" fill="#fff">of</text></svg>')
+        (repo_root/"icon-themes"/theme/"res"/name).write_text(svg,encoding="utf-8")
