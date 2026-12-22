@@ -172,7 +172,7 @@ jobs:
           install-dir: C:\cygwin
           packages: >-
             autoconf automake bison flex gcc-g++ gettext-devel git gperf libtool
-            make nasm patch perl pkg-config python3 unzip zip wget zlib ccache
+            make nasm patch perl pkg-config python3 unzip zip wget xz zlib ccache
             cabextract openssl ant
 
       - name: Restaurer le cache ccache
