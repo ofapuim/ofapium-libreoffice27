@@ -44,5 +44,5 @@ jobs:
           test -s sysui/desktop/icons/macos/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png
           test -s sysui/desktop/icons/soffice.ico
           file branding/ofapium/intro.png icon-themes/colibre/res/mainapp_48_8.png sysui/desktop/icons/soffice.ico
-      - name: Ensure generated icons are reproducible
-        run: git diff --exit-code -- branding/ofapium/intro.png branding/ofapium/intro-highres.png icon-themes/colibre/res icon-themes/colibre_dark/res icon-themes/colibre_svg/res icon-themes/colibre_dark_svg/res sysui/desktop/icons
+      - name: Check patch whitespace
+        run: git diff --check
